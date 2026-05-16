@@ -10,4 +10,4 @@ python3 manage.py createhorillauser \
     --username admin --password admin \
     --email admin@example.com --phone 1234567890 || true
 
-exec gunicorn --bind 0.0.0.0:8000 --workers 2 --timeout 120 horilla.wsgi:application
+exec gunicorn --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 120 horilla.wsgi:application

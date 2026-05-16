@@ -1,0 +1,70 @@
+{% load i18n %}
+{% if logs %}
+<div class="oh-sticky-table">
+    <div class="oh-sticky-table__table">
+        <div class="oh-sticky-table__thead">
+            <div class="oh-sticky-table__tr">
+                <div class="oh-sticky-table__th">{% trans "Employee" %}</div>
+                <div class="oh-sticky-table__th">{% trans "Verdict" %}</div>
+                <div class="oh-sticky-table__th">{% trans "Trust Score" %}</div>
+                <div class="oh-sticky-table__th">{% trans "Risk" %}</div>
+                <div class="oh-sticky-table__th">{% trans "Device" %}</div>
+                <div class="oh-sticky-table__th">{% trans "Time" %}</div>
+            </div>
+        </div>
+        <div class="oh-sticky-table__tbody">
+            {% for log in logs %}
+            <div class="oh-sticky-table__tr">
+                <div class="oh-sticky-table__td">
+                    <div class="oh-profile oh-profile--md">
+                        <div class="oh-profile__avatar mr-1">
+                            <img src="{{ log.worker_verification.employee_id.get_avatar }}"
+                                 class="oh-profile__image" alt="" />
+                        </div>
+                        <span class="oh-profile__name oh-text--dark">
+                            {{ log.worker_verification.employee_id.get_full_name }}
+                        </span>
+                    </div>
+                </div>
+                <div class="oh-sticky-table__td">
+                    {% if log.verdict == 'verified' %}
+                        <span class="oh-badge oh-badge--success">{{ log.verdict }}</span>
+                    {% elif log.verdict == 'ghost' %}
+                        <span class="oh-badge oh-badge--danger">{{ log.verdict }}</span>
+                    {% else %}
+                        <span class="oh-badge oh-badge--warning">{{ log.verdict }}</span>
+                    {% endif %}
+                </div>
+                <div class="oh-sticky-table__td">
+                    <strong>{{ log.trust_score|floatformat:3 }}</strong>
+                </div>
+                <div class="oh-sticky-table__td">
+                    {% if log.risk_level == 'LOW' %}
+                        <span class="oh-badge oh-badge--success">{{ log.risk_level }}</span>
+                    {% elif log.risk_level == 'MEDIUM' %}
+                        <span class="oh-badge oh-badge--warning">{{ log.risk_level }}</span>
+                    {% elif log.risk_level == 'HIGH' %}
+                        <span class="oh-badge oh-badge--warning">{{ log.risk_level }}</span>
+                    {% else %}
+                        <span class="oh-badge oh-badge--danger">{{ log.risk_level }}</span>
+                    {% endif %}
+                </div>
+                <div class="oh-sticky-table__td" style="font-size:.82rem; color:#6b7280;">
+                    {{ log.device_id|default:"—" }}
+                </div>
+                <div class="oh-sticky-table__td" style="font-size:.82rem; color:#6b7280;">
+                    {{ log.created_at|date:"M d, H:i" }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; padding:2rem;">
+    <img src="/static/images/ui/attendance-check.png" style="width:60px; opacity:.4;" class="mb-3" />
+    <p class="oh-404__subtitle" style="color:#9ca3af;">
+        {% trans "No face verification events yet. Connect your ESP32 device to start." %}
+    </p>
+</div>
+{% endif %}

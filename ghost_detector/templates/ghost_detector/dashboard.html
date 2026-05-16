@@ -1,0 +1,260 @@
+{% load static i18n %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Waka Pay — Ghost Worker Detection</title>
+  <link rel="stylesheet" href="{% static 'build/css/style.min.css' %}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    body { background: #f4f6f9; font-family: 'Inter', sans-serif; }
+    .wp-page { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+    .wp-header { margin-bottom: 2rem; }
+    .wp-header h1 { font-size: 1.8rem; font-weight: 700; color: #1a1a2e; }
+    .wp-header p  { color: #6b7280; margin-top: 0.25rem; }
+    .wp-badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+    .wp-badge--verified  { background: #d1fae5; color: #065f46; }
+    .wp-badge--suspicious{ background: #fef3c7; color: #92400e; }
+    .wp-badge--ghost     { background: #fee2e2; color: #991b1b; }
+    .wp-badge--low       { background: #d1fae5; color: #065f46; }
+    .wp-badge--medium    { background: #fef3c7; color: #92400e; }
+    .wp-badge--high      { background: #ffedd5; color: #9a3412; }
+    .wp-badge--ghost-risk{ background: #fee2e2; color: #991b1b; }
+    .wp-tile-grid  { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+    .wp-tile { background: #fff; border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); border-top: 4px solid #e5e7eb; }
+    .wp-tile--green { border-top-color: #10b981; }
+    .wp-tile--red   { border-top-color: #ef4444; }
+    .wp-tile--amber { border-top-color: #f59e0b; }
+    .wp-tile--blue  { border-top-color: #3b82f6; }
+    .wp-tile__label { font-size: 0.8rem; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }
+    .wp-tile__value { font-size: 2.4rem; font-weight: 700; color: #111827; line-height: 1.2; }
+    .wp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+    @media (max-width: 900px) { .wp-grid-2 { grid-template-columns: 1fr; } }
+    .wp-card { background: #fff; border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .wp-card h2 { font-size: 1rem; font-weight: 600; color: #374151; margin-bottom: 1rem; border-bottom: 1px solid #f3f4f6; padding-bottom: .75rem; }
+    .wp-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .wp-table th { text-align: left; padding: .5rem .75rem; color: #6b7280; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; background: #f9fafb; }
+    .wp-table td { padding: .6rem .75rem; border-top: 1px solid #f3f4f6; color: #374151; }
+    .wp-table tr:hover td { background: #fafafa; }
+    .wp-score { font-weight: 700; }
+    .wp-score--high  { color: #10b981; }
+    .wp-score--mid   { color: #f59e0b; }
+    .wp-score--low   { color: #ef4444; }
+    .wp-empty { color: #9ca3af; font-style: italic; text-align: center; padding: 2rem; }
+    .wp-nav { background: #1a1a2e; color: #fff; padding: 1rem 2rem; display: flex; align-items: center; gap: 1rem; }
+    .wp-nav__brand { font-size: 1.2rem; font-weight: 700; color: #f59e0b; }
+    .wp-nav__sub { font-size: 0.85rem; color: #9ca3af; }
+    .wp-api-box { background: #1a1a2e; color: #e5e7eb; border-radius: 8px; padding: 1rem 1.25rem; font-family: monospace; font-size: 0.82rem; overflow-x: auto; }
+    .wp-api-box .endpoint { color: #34d399; }
+    .wp-api-box .method-post { color: #fbbf24; }
+    .wp-api-box .method-get  { color: #60a5fa; }
+  </style>
+</head>
+<body>
+
+<nav class="wp-nav">
+  <div class="wp-nav__brand">⚡ Waka Pay</div>
+  <div class="wp-nav__sub">Ghost Worker Detection Dashboard</div>
+  <div style="margin-left:auto; display:flex; gap:1rem; align-items:center;">
+    <a href="/ghost-detector/test/" style="font-size:.82rem; color:#f59e0b; text-decoration:none; border:1px solid #f59e0b; padding:.3rem .8rem; border-radius:6px;">📷 Test Verify</a>
+    <span style="font-size:.8rem; color:#9ca3af;">Powered by Squad API · face_recognition AI</span>
+  </div>
+</nav>
+
+<div class="wp-page">
+
+  <div class="wp-header">
+    <h1>Ghost Worker Detection — Live Overview</h1>
+    <p>Real-time AI verification status. Only workers with trust score ≥ 0.65 receive Squad payroll disbursements.</p>
+  </div>
+
+  <!-- Summary Tiles -->
+  <div class="wp-tile-grid">
+    <div class="wp-tile wp-tile--green">
+      <div class="wp-tile__label">Enrolled Workers</div>
+      <div class="wp-tile__value">{{ total_enrolled }}</div>
+    </div>
+    <div class="wp-tile wp-tile--red">
+      <div class="wp-tile__label">Ghost / Blocked</div>
+      <div class="wp-tile__value">{{ ghost_count }}</div>
+    </div>
+    <div class="wp-tile wp-tile--amber">
+      <div class="wp-tile__label">High Risk</div>
+      <div class="wp-tile__value">{{ high_risk_count }}</div>
+    </div>
+    <div class="wp-tile wp-tile--blue">
+      <div class="wp-tile__label">Blocked Payroll</div>
+      <div class="wp-tile__value">{{ blocked_payroll }}</div>
+    </div>
+    <div class="wp-tile wp-tile--green">
+      <div class="wp-tile__label">Approved Payroll</div>
+      <div class="wp-tile__value">{{ approved_payroll }}</div>
+    </div>
+    <div class="wp-tile wp-tile--blue">
+      <div class="wp-tile__label">Today's Check-Ins</div>
+      <div class="wp-tile__value">{{ today_checkins }}</div>
+    </div>
+    <div class="wp-tile wp-tile--red">
+      <div class="wp-tile__label">Today's Blocked</div>
+      <div class="wp-tile__value">{{ today_blocked }}</div>
+    </div>
+  </div>
+
+  <div class="wp-grid-2">
+    <!-- Risk Distribution Chart -->
+    <div class="wp-card">
+      <h2>Risk Distribution</h2>
+      {% if total_enrolled %}
+        <canvas id="riskChart" height="220"></canvas>
+        <script>
+          const ctx = document.getElementById('riskChart').getContext('2d');
+          new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+              labels: ['Verified (LOW)', 'Review (MEDIUM)', 'Suspected (HIGH)', 'Ghost'],
+              datasets: [{
+                data: [{{ risk_data.LOW }}, {{ risk_data.MEDIUM }}, {{ risk_data.HIGH }}, {{ risk_data.GHOST }}],
+                backgroundColor: ['#10b981', '#f59e0b', '#f97316', '#ef4444'],
+                borderWidth: 2,
+                borderColor: '#fff',
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 12 } } }
+              }
+            }
+          });
+        </script>
+      {% else %}
+        <p class="wp-empty">No workers enrolled yet. Use <code>POST /api/ghost-detector/enroll/</code> to register workers.</p>
+      {% endif %}
+    </div>
+
+    <!-- API Reference -->
+    <div class="wp-card">
+      <h2>API Endpoints (Squad-Integrated)</h2>
+      <div class="wp-api-box">
+        <div><span class="method-post">POST</span> <span class="endpoint">/api/ghost-detector/enroll/</span></div>
+        <div style="color:#9ca3af; margin-bottom:.5rem; padding-left:1rem;">Register worker + BVN → Squad virtual account</div>
+
+        <div><span class="method-post">POST</span> <span class="endpoint">/api/ghost-detector/verify/</span></div>
+        <div style="color:#9ca3af; margin-bottom:.5rem; padding-left:1rem;">ESP32 face scan → AI trust score</div>
+
+        <div><span class="method-post">POST</span> <span class="endpoint">/api/ghost-detector/disburse/</span></div>
+        <div style="color:#9ca3af; margin-bottom:.5rem; padding-left:1rem;">Squad-gated payroll disbursement</div>
+
+        <div><span class="method-post">POST</span> <span class="endpoint">/api/ghost-detector/webhook/</span></div>
+        <div style="color:#9ca3af; margin-bottom:.5rem; padding-left:1rem;">Real-time Squad payment events</div>
+
+        <div><span class="method-post">POST</span> <span class="endpoint">/api/ghost-detector/refund/</span></div>
+        <div style="color:#9ca3af; margin-bottom:.5rem; padding-left:1rem;">Reverse ghost worker payments</div>
+
+        <div><span class="method-get">GET</span>  <span class="endpoint">/api/ghost-detector/dashboard/</span></div>
+        <div style="color:#9ca3af; padding-left:1rem;">JSON stats for this dashboard</div>
+      </div>
+
+      <div style="margin-top:1rem; font-size:.8rem; color:#6b7280;">
+        <strong>Trust Score Formula:</strong><br/>
+        <code>score = 0.70 × face_match + 0.30 × bvn_verified</code><br/>
+        <span style="color:#10b981;">≥ 0.65 → LOW (payroll approved)</span> ·
+        <span style="color:#f59e0b;">0.45–0.64 → MEDIUM</span> ·
+        <span style="color:#f97316;">0.25–0.44 → HIGH</span> ·
+        <span style="color:#ef4444;">&lt;0.25 → GHOST (blocked)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Verification Logs -->
+  <div class="wp-card" style="margin-bottom: 1.5rem;">
+    <h2>Recent AI Verification Events (IoT / ESP32)</h2>
+    {% if recent_logs %}
+      <table class="wp-table">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Verdict</th>
+            <th>Trust Score</th>
+            <th>Risk Level</th>
+            <th>Source</th>
+            <th>Device</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in recent_logs %}
+          <tr>
+            <td><strong>{{ log.worker_verification.employee_id.get_full_name }}</strong></td>
+            <td>
+              <span class="wp-badge wp-badge--{{ log.verdict }}">{{ log.verdict }}</span>
+            </td>
+            <td>
+              <span class="wp-score {% if log.trust_score >= 0.65 %}wp-score--high{% elif log.trust_score >= 0.45 %}wp-score--mid{% else %}wp-score--low{% endif %}">
+                {{ log.trust_score|floatformat:3 }}
+              </span>
+            </td>
+            <td>
+              <span class="wp-badge wp-badge--{% if log.risk_level == 'LOW' %}low{% elif log.risk_level == 'MEDIUM' %}medium{% elif log.risk_level == 'HIGH' %}high{% else %}ghost-risk{% endif %}">
+                {{ log.risk_level }}
+              </span>
+            </td>
+            <td>{{ log.get_source_display }}</td>
+            <td>{{ log.device_id|default:"—" }}</td>
+            <td style="color:#9ca3af; font-size:.8rem;">{{ log.created_at|date:"M d, H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="wp-empty">No verification events yet. Connect your ESP32 device and call <code>POST /api/ghost-detector/verify/</code>.</p>
+    {% endif %}
+  </div>
+
+  <!-- Recent Payroll Disbursements -->
+  <div class="wp-card">
+    <h2>Recent Squad Payroll Disbursements</h2>
+    {% if recent_disbursements %}
+      <table class="wp-table">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Amount (NGN)</th>
+            <th>Status</th>
+            <th>Trust Score</th>
+            <th>Squad Ref</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in recent_disbursements %}
+          <tr>
+            <td><strong>{{ d.worker_verification.employee_id.get_full_name }}</strong></td>
+            <td>₦{{ d.amount|floatformat:2 }}</td>
+            <td>
+              <span class="wp-badge {% if d.status == 'approved' %}wp-badge--verified{% elif d.status == 'blocked' %}wp-badge--ghost{% else %}wp-badge--suspicious{% endif %}">
+                {{ d.status }}
+              </span>
+            </td>
+            <td>
+              <span class="wp-score {% if d.trust_score_at_disbursement >= 0.65 %}wp-score--high{% elif d.trust_score_at_disbursement >= 0.45 %}wp-score--mid{% else %}wp-score--low{% endif %}">
+                {{ d.trust_score_at_disbursement|floatformat:3 }}
+              </span>
+            </td>
+            <td style="font-family:monospace; font-size:.78rem; color:#6b7280;">
+              {{ d.squad_transaction_ref|default:"—" }}
+            </td>
+            <td style="color:#9ca3af; font-size:.8rem;">{{ d.created_at|date:"M d, H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="wp-empty">No disbursements yet. Use <code>POST /api/ghost-detector/disburse/</code> to process payroll.</p>
+    {% endif %}
+  </div>
+
+</div>
+</body>
+</html>

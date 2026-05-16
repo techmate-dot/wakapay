@@ -1,0 +1,15 @@
+<div style="padding: 1rem; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 8px; margin: 0.5rem 0; font-family: sans-serif;">
+  <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+    <ion-icon name="warning-outline" style="color:#dc2626; font-size:1.4rem;"></ion-icon>
+    <strong style="color:#991b1b; font-size:0.95rem;">Face Not Recognised — Clock-In Blocked</strong>
+  </div>
+  <p style="color:#7f1d1d; font-size:0.85rem; margin:0 0 0.4rem;">
+    Trust score: <strong>{{ trust_score|floatformat:3 }}</strong> &nbsp;·&nbsp;
+    Face match: <strong>{{ face_score|floatformat:3 }}</strong> &nbsp;·&nbsp;
+    Risk: <strong>{{ risk_level }}</strong>
+  </p>
+  <p style="color:#7f1d1d; font-size:0.82rem; margin:0;">
+    Your identity could not be verified. Contact HR if this is incorrect.
+    You can retry by clicking <strong>Check-In</strong> again.
+  </p>
+</div>

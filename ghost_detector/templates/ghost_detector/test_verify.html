@@ -1,0 +1,370 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Waka Pay — ESP32 Verify Test</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #f4f6f9; font-family: 'Inter', system-ui, sans-serif; color: #111827; }
+
+    /* Nav */
+    .wp-nav { background: #1a1a2e; color: #fff; padding: 1rem 2rem; display: flex; align-items: center; gap: 1rem; }
+    .wp-nav__brand { font-size: 1.2rem; font-weight: 700; color: #f59e0b; }
+    .wp-nav__sub { font-size: 0.85rem; color: #9ca3af; }
+    .wp-nav a { margin-left: auto; font-size: .82rem; color: #9ca3af; text-decoration: none; }
+    .wp-nav a:hover { color: #f59e0b; }
+
+    /* Layout */
+    .wp-page { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+    .wp-header { margin-bottom: 1.5rem; }
+    .wp-header h1 { font-size: 1.6rem; font-weight: 700; color: #1a1a2e; }
+    .wp-header p { color: #6b7280; margin-top: .25rem; font-size: .9rem; }
+
+    /* Card */
+    .wp-card { background: #fff; border-radius: 14px; padding: 1.75rem; box-shadow: 0 1px 4px rgba(0,0,0,.09); margin-bottom: 1.5rem; }
+    .wp-card h2 { font-size: .95rem; font-weight: 600; color: #374151; margin-bottom: 1rem;
+                  border-bottom: 1px solid #f3f4f6; padding-bottom: .75rem; }
+
+    /* Form */
+    label { display: block; font-size: .82rem; font-weight: 600; color: #374151; margin-bottom: .35rem; }
+    input[type=text], input[type=number], select {
+      width: 100%; padding: .55rem .75rem; border: 1px solid #d1d5db; border-radius: 8px;
+      font-size: .88rem; color: #111827; background: #fff;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus { outline: none; border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.15); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    @media(max-width:600px) { .form-row { grid-template-columns: 1fr; } }
+    .form-group { margin-bottom: 1rem; }
+
+    /* Image area */
+    .img-zone { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+    .img-preview-box { width: 180px; height: 180px; border-radius: 10px; border: 2px dashed #d1d5db;
+      background: #f9fafb; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0; position: relative; }
+    .img-preview-box img { width: 100%; height: 100%; object-fit: cover; display: none; border-radius: 8px; }
+    .img-preview-box .placeholder { color: #9ca3af; font-size: .78rem; text-align: center; padding: .5rem; }
+    .img-controls { display: flex; flex-direction: column; gap: .6rem; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1.1rem;
+      border-radius: 8px; font-size: .85rem; font-weight: 600; border: none; cursor: pointer;
+      transition: opacity .15s, transform .1s; }
+    .btn:active { transform: scale(.97); }
+    .btn--primary  { background: #f59e0b; color: #1a1a2e; }
+    .btn--primary:hover  { opacity: .9; }
+    .btn--outline  { background: #fff; color: #374151; border: 1.5px solid #d1d5db; }
+    .btn--outline:hover  { border-color: #f59e0b; color: #f59e0b; }
+    .btn--danger   { background: #ef4444; color: #fff; }
+    .btn--danger:hover   { opacity: .9; }
+    .btn--lg { padding: .7rem 1.6rem; font-size: .95rem; width: 100%; justify-content: center; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Webcam */
+    #webcamModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7);
+      z-index: 100; align-items: center; justify-content: center; }
+    #webcamModal.active { display: flex; }
+    .webcam-box { background: #1a1a2e; border-radius: 14px; padding: 1.5rem; max-width: 460px; width: 95%; }
+    .webcam-box h3 { color: #f59e0b; margin-bottom: 1rem; font-size: 1rem; }
+    #webcamVideo { width: 100%; border-radius: 8px; background: #000; }
+    .webcam-actions { display: flex; gap: .75rem; margin-top: 1rem; }
+
+    /* Result */
+    #resultBox { display: none; }
+    .result-score { font-size: 3.5rem; font-weight: 800; line-height: 1; }
+    .result-row { display: flex; justify-content: space-between; padding: .5rem 0;
+      border-bottom: 1px solid #f3f4f6; font-size: .88rem; }
+    .result-row:last-child { border-bottom: none; }
+    .result-label { color: #6b7280; }
+    .result-value { font-weight: 600; }
+    .badge { display: inline-block; padding: .2rem .65rem; border-radius: 999px;
+      font-size: .75rem; font-weight: 700; text-transform: uppercase; }
+    .badge--low    { background: #d1fae5; color: #065f46; }
+    .badge--medium { background: #fef3c7; color: #92400e; }
+    .badge--high   { background: #ffedd5; color: #9a3412; }
+    .badge--ghost  { background: #fee2e2; color: #991b1b; }
+    .badge--ok     { background: #d1fae5; color: #065f46; }
+    .badge--blocked{ background: #fee2e2; color: #991b1b; }
+    .raw-json { background: #1a1a2e; color: #d1fae5; border-radius: 8px; padding: 1rem;
+      font-family: monospace; font-size: .78rem; overflow-x: auto; white-space: pre; margin-top: 1rem; }
+
+    /* Status */
+    .status-bar { padding: .6rem 1rem; border-radius: 8px; font-size: .84rem; font-weight: 500;
+      margin-bottom: 1rem; display: none; }
+    .status-bar.info    { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; display: block; }
+    .status-bar.error   { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; display: block; }
+    .status-bar.success { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; display: block; }
+
+    /* ESP32 hint */
+    .esp-hint { background: #1a1a2e; color: #9ca3af; border-radius: 10px; padding: 1.25rem 1.5rem;
+      font-family: monospace; font-size: .78rem; line-height: 1.7; }
+    .esp-hint .kw { color: #f59e0b; }
+    .esp-hint .str { color: #34d399; }
+    .esp-hint .cmt { color: #6b7280; }
+  </style>
+</head>
+<body>
+
+<nav class="wp-nav">
+  <div class="wp-nav__brand">⚡ Waka Pay</div>
+  <div class="wp-nav__sub">ESP32 Verify — Browser Test</div>
+  <a href="/ghost-detector/">← Dashboard</a>
+</nav>
+
+<div class="wp-page">
+  <div class="wp-header">
+    <h1>Face Verify — Browser Demo</h1>
+    <p>Simulates exactly what the ESP32-P4 sends. Upload a photo or use your webcam — the same AI pipeline runs.</p>
+  </div>
+
+  <!-- Status bar -->
+  <div id="statusBar" class="status-bar"></div>
+
+  <div class="wp-card">
+    <h2>Scan Parameters</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="employeeId">Employee ID</label>
+        <input type="number" id="employeeId" placeholder="e.g. 1" min="1" value="1" />
+      </div>
+      <div class="form-group">
+        <label for="deviceId">Device ID</label>
+        <input type="text" id="deviceId" value="BROWSER-DEMO-001" />
+      </div>
+    </div>
+
+    <!-- Image input -->
+    <div class="form-group">
+      <label>Face Photo</label>
+      <div class="img-zone">
+        <div class="img-preview-box" id="previewBox">
+          <img id="previewImg" alt="preview" />
+          <div class="placeholder" id="previewPlaceholder">No image selected</div>
+        </div>
+        <div class="img-controls">
+          <label class="btn btn--outline" style="cursor:pointer;">
+            📂 Upload Photo
+            <input type="file" id="fileInput" accept="image/*" style="display:none;" />
+          </label>
+          <button class="btn btn--outline" onclick="openWebcam()">📷 Use Webcam</button>
+          <button class="btn btn--outline" id="clearBtn" onclick="clearImage()" style="display:none;">✕ Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn--primary btn--lg" id="verifyBtn" onclick="runVerify()" disabled>
+      ▶ Verify Face
+    </button>
+  </div>
+
+  <!-- Result -->
+  <div class="wp-card" id="resultBox">
+    <h2>Verification Result</h2>
+    <div style="display:flex; align-items:center; gap:1.5rem; margin-bottom:1.25rem; flex-wrap:wrap;">
+      <div>
+        <div style="font-size:.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.2rem;">Trust Score</div>
+        <div class="result-score" id="scoreDisplay">—</div>
+      </div>
+      <div>
+        <div style="font-size:.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.35rem;">Risk Level</div>
+        <span class="badge" id="riskBadge">—</span>
+      </div>
+      <div>
+        <div style="font-size:.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.35rem;">Payroll</div>
+        <span class="badge" id="payrollBadge">—</span>
+      </div>
+    </div>
+    <div id="resultRows"></div>
+    <details style="margin-top:1rem;">
+      <summary style="font-size:.8rem;color:#6b7280;cursor:pointer;">Raw JSON response</summary>
+      <div class="raw-json" id="rawJson"></div>
+    </details>
+  </div>
+
+  <!-- ESP32 hint -->
+  <div class="wp-card">
+    <h2>ESP32-P4 Equivalent Code</h2>
+    <div class="esp-hint">
+<span class="cmt">// This is what your ESP32 Arduino sketch sends:</span>
+<span class="kw">HTTPClient</span> http;
+http.begin(<span class="str">"http://your-server:8000/api/ghost-detector/verify/"</span>);
+http.addHeader(<span class="str">"Content-Type"</span>, <span class="str">"application/json"</span>);
+http.addHeader(<span class="str">"Authorization"</span>, <span class="str">"Bearer &lt;JWT_TOKEN&gt;"</span>);
+
+String payload = <span class="str">"{"</span>
+  <span class="str">"\"employee_id\":"</span> + String(employeeId) + <span class="str">","</span>
+  <span class="str">"\"device_id\":\"ESP32-P4-001\","</span>
+  <span class="str">"\"image\":\""</span> + base64Image + <span class="str">"\""</span>
+<span class="str">"}"</span>;
+
+<span class="kw">int</span> code = http.POST(payload);
+<span class="cmt">// Response: {"trust_score": 0.84, "risk_level": "LOW", ...}</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Webcam Modal -->
+<div id="webcamModal">
+  <div class="webcam-box">
+    <h3>📷 Webcam Capture</h3>
+    <video id="webcamVideo" autoplay playsinline></video>
+    <canvas id="snapCanvas" style="display:none;"></canvas>
+    <div class="webcam-actions">
+      <button class="btn btn--primary" onclick="snapPhoto()">📸 Capture</button>
+      <button class="btn btn--outline" style="color:#fff;" onclick="closeWebcam()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let b64Image = null;
+  let webcamStream = null;
+
+  // ── Image helpers ────────────────────────────────────────────────
+  function setImage(dataUrl) {
+    b64Image = dataUrl.split(',')[1];          // strip data: prefix
+    const img = document.getElementById('previewImg');
+    img.src = dataUrl;
+    img.style.display = 'block';
+    document.getElementById('previewPlaceholder').style.display = 'none';
+    document.getElementById('clearBtn').style.display = 'inline-flex';
+    document.getElementById('verifyBtn').disabled = false;
+  }
+
+  function clearImage() {
+    b64Image = null;
+    const img = document.getElementById('previewImg');
+    img.src = '';
+    img.style.display = 'none';
+    document.getElementById('previewPlaceholder').style.display = 'block';
+    document.getElementById('clearBtn').style.display = 'none';
+    document.getElementById('verifyBtn').disabled = true;
+  }
+
+  // File upload
+  document.getElementById('fileInput').addEventListener('change', function() {
+    const file = this.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => setImage(e.target.result);
+    reader.readAsDataURL(file);
+  });
+
+  // ── Webcam ───────────────────────────────────────────────────────
+  function openWebcam() {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+      .then(stream => {
+        webcamStream = stream;
+        document.getElementById('webcamVideo').srcObject = stream;
+        document.getElementById('webcamModal').classList.add('active');
+      })
+      .catch(err => showStatus('Webcam not available: ' + err.message, 'error'));
+  }
+
+  function snapPhoto() {
+    const video = document.getElementById('webcamVideo');
+    const canvas = document.getElementById('snapCanvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    setImage(canvas.toDataURL('image/jpeg', 0.9));
+    closeWebcam();
+  }
+
+  function closeWebcam() {
+    if (webcamStream) { webcamStream.getTracks().forEach(t => t.stop()); webcamStream = null; }
+    document.getElementById('webcamModal').classList.remove('active');
+  }
+
+  // ── CSRF ─────────────────────────────────────────────────────────
+  function getCsrf() {
+    const match = document.cookie.match(/csrftoken=([^;]+)/);
+    return match ? match[1] : '';
+  }
+
+  // ── Verify ───────────────────────────────────────────────────────
+  function showStatus(msg, type) {
+    const bar = document.getElementById('statusBar');
+    bar.textContent = msg;
+    bar.className = 'status-bar ' + type;
+  }
+
+  async function runVerify() {
+    const employeeId = parseInt(document.getElementById('employeeId').value);
+    const deviceId   = document.getElementById('deviceId').value.trim() || 'BROWSER-DEMO-001';
+
+    if (!b64Image) { showStatus('Please select or capture an image first.', 'error'); return; }
+    if (!employeeId) { showStatus('Enter a valid Employee ID.', 'error'); return; }
+
+    const btn = document.getElementById('verifyBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Verifying…';
+    showStatus('Sending to AI pipeline…', 'info');
+    document.getElementById('resultBox').style.display = 'none';
+
+    try {
+      const resp = await fetch('/api/ghost-detector/verify/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrf(),
+        },
+        body: JSON.stringify({ employee_id: employeeId, image: b64Image, device_id: deviceId }),
+      });
+
+      const data = await resp.json();
+
+      if (!resp.ok) {
+        showStatus('Server error ' + resp.status + ': ' + (data.error || JSON.stringify(data)), 'error');
+      } else {
+        showStatus('Verification complete — ' + (data.verified ? 'PASS' : 'FAIL'), data.verified ? 'success' : 'error');
+        renderResult(data);
+      }
+    } catch (err) {
+      showStatus('Network error: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '▶ Verify Face';
+    }
+  }
+
+  function renderResult(d) {
+    const box = document.getElementById('resultBox');
+    box.style.display = 'block';
+
+    // Score
+    const score = typeof d.trust_score === 'number' ? (d.trust_score * 100).toFixed(1) + '%' : '—';
+    document.getElementById('scoreDisplay').textContent = score;
+
+    // Risk badge
+    const risk = (d.risk_level || 'UNKNOWN').toUpperCase();
+    const riskEl = document.getElementById('riskBadge');
+    riskEl.textContent = risk;
+    riskEl.className = 'badge badge--' + risk.toLowerCase();
+
+    // Payroll badge
+    const payroll = d.squad_payment_status || '—';
+    const payEl = document.getElementById('payrollBadge');
+    payEl.textContent = payroll.toUpperCase();
+    payEl.className = 'badge ' + (payroll === 'approved' ? 'badge--ok' : 'badge--blocked');
+
+    // Detail rows
+    const rows = [
+      ['Employee',      d.employee || '—'],
+      ['Face Match',    typeof d.face_match_score === 'number' ? (d.face_match_score * 100).toFixed(1) + '%' : '—'],
+      ['BVN Verified',  d.bvn_verified ? '✓ Yes' : '✗ No'],
+      ['AI Backend',    d.debug?.backend || d.face_debug?.backend || '—'],
+    ];
+    document.getElementById('resultRows').innerHTML = rows.map(([lbl, val]) =>
+      `<div class="result-row"><span class="result-label">${lbl}</span><span class="result-value">${val}</span></div>`
+    ).join('');
+
+    document.getElementById('rawJson').textContent = JSON.stringify(d, null, 2);
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>

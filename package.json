@@ -1,0 +1,26 @@
+{
+  "name": "wakapay",
+  "version": "1.0.0",
+  "description": "Waka Pay — AI-Powered Ghost Worker Detection & HR Platform",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "npm run development",
+    "development": "mix"
+  },
+  "author": "Waka Pay Team",
+  "license": "LGPL-3.0",
+  "devDependencies": {
+    "laravel-mix": "^6.0.49"
+  },
+  "dependencies": {
+    "alpinejs": "^3.10.5",
+    "ionicons": "^7.1.0",
+    "jquery": "^3.6.3",
+    "jquery-ui": "^1.13.2",
+    "jquery-ui-touch-punch": "^0.2.3",
+    "js-datepicker": "^5.18.2",
+    "select2": "^4.1.0-rc.0",
+    "uuid": "^9.0.0"
+  }
+}

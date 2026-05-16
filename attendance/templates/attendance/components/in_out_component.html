@@ -1,0 +1,118 @@
+{% load horillafilters attendancefilters i18n %}
+{% if request.user.employee_get %}
+    {% with get_forecasted_at_work=request.user.employee_get.get_forecasted_at_work %}
+        {% if request.session.selected_company == "all" or request.user.employee_get.employee_work_info.company_id.id == request.session.selected_company|default:"-1"|add:"0" %}
+            <!-- "CHEKING WETHER Check in/check out enabled" -->
+            {% if request|is_check_in_enabled %}
+                <!-- "CHEKING WETHER ITS IS THE CURRENT EMPLOYEES COMPANY OR ALL COMPANY, THEN ONLY SHOWS THE CHECK-IN, CHECK-OUT BUTTON" -->
+                {% if request.user|is_clocked_in and get_forecasted_at_work.has_attendance %}
+                    <button class="oh-btn oh-btn--warning-outline mr-2" {% if enabled_timerunner and get_forecasted_at_work.has_attendance %} onmouseenter="$(this).find('span').show();$(this).find('.time-runner').hide();" onmouseleave="$(this).find('span').hide();$(this).find('.time-runner').show();" {% endif %} hx-get="{% url 'clock-out' %}"  hx-target='#attendance-activity-container' hx-swap='innerHTML'><ion-icon class="oh-navbar__clock-icon mr-2 text-warning" name="exit-outline"></ion-icon>
+                        <span class="hr-Check-In-out-text" {% if enabled_timerunner and get_forecasted_at_work.has_attendance %} style="display: none;" {% endif %}>{% trans "Check-Out" %}</span>
+                        {% if get_forecasted_at_work.has_attendance %}
+                        <div class="time-runner"></div>
+                        {% endif %}
+                    </button>
+                    <script>
+                        run = 1
+                    </script>
+                {% else %}
+                    <!-- Waka Pay: face-verified check-in -->
+                    <button {% if enabled_timerunner %} onmouseenter="$(this).find('span').show();$(this).find('.at-work-seconds').hide();" onmouseleave="$(this).find('span').hide();$(this).find('.at-work-seconds').show();" {% endif %}
+                        class="oh-btn oh-btn--success-outline mr-2"
+                        id="waka-checkin-btn"
+                        onclick="wakaOpenCam(event)"
+                        >
+                            <ion-icon class="oh-navbar__clock-icon mr-2 text-success" name="enter-outline"></ion-icon>
+                        <span class="hr-Check-In-out-text" {% if enabled_timerunner %} style="display: none;" {% endif %}>{% trans "Check-In" %}</span>
+                        <div class="at-work-seconds"></div>
+                    </button>
+                    {% if enabled_timerunner %}
+                        <script>
+                            $(document).ready(function () {
+                            $('.at-work-seconds').html(secondsToDuration({{get_forecasted_at_work.forecasted_at_work_seconds}}))
+                            });
+                            run = 0
+                        </script>
+                    {% endif %}
+
+                    <!-- Waka Pay face-capture overlay -->
+                    <div id="waka-cam-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:9999; align-items:center; justify-content:center;">
+                      <div style="background:#fff; border-radius:12px; padding:1.5rem; max-width:380px; width:90%; text-align:center; box-shadow:0 8px 32px rgba(0,0,0,.3);">
+                        <div style="display:flex; align-items:center; gap:.5rem; margin-bottom:.75rem;">
+                          <ion-icon name="camera-outline" style="font-size:1.4rem; color:#10b981;"></ion-icon>
+                          <strong style="font-size:.95rem; color:#1a1a2e;">Face Verification — Check-In</strong>
+                        </div>
+                        <video id="waka-video" autoplay playsinline style="width:100%; border-radius:8px; background:#000;"></video>
+                        <canvas id="waka-canvas" style="display:none;"></canvas>
+                        <p id="waka-cam-status" style="font-size:.8rem; color:#6b7280; margin:.6rem 0 .75rem;">Position your face in the frame, then click Capture.</p>
+                        <div style="display:flex; gap:.5rem; justify-content:center;">
+                          <button onclick="wakaCapture()" style="background:#10b981; color:#fff; border:none; padding:.5rem 1.2rem; border-radius:6px; cursor:pointer; font-size:.85rem;">
+                            <ion-icon name="camera-outline"></ion-icon> Capture
+                          </button>
+                          <button onclick="wakaCloseCam()" style="background:#f3f4f6; color:#374151; border:none; padding:.5rem 1rem; border-radius:6px; cursor:pointer; font-size:.85rem;">
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <script>
+                    var wakaStream = null;
+
+                    function wakaOpenCam(e) {
+                      e.preventDefault();
+                      var overlay = document.getElementById('waka-cam-overlay');
+                      overlay.style.display = 'flex';
+                      document.getElementById('waka-cam-status').textContent = 'Starting camera…';
+                      navigator.mediaDevices.getUserMedia({video: {facingMode:'user'}})
+                        .then(function(stream) {
+                          wakaStream = stream;
+                          document.getElementById('waka-video').srcObject = stream;
+                          document.getElementById('waka-cam-status').textContent = 'Position your face in the frame, then click Capture.';
+                        })
+                        .catch(function(err) {
+                          document.getElementById('waka-cam-status').textContent = 'Camera unavailable — falling back to standard check-in.';
+                          setTimeout(function() {
+                            wakaCloseCam();
+                            htmx.ajax('GET', '{% url "clock-in" %}', {target:'#attendance-activity-container', swap:'innerHTML'});
+                          }, 1500);
+                        });
+                    }
+
+                    function wakaCloseCam() {
+                      if (wakaStream) { wakaStream.getTracks().forEach(function(t){t.stop();}); wakaStream = null; }
+                      document.getElementById('waka-cam-overlay').style.display = 'none';
+                    }
+
+                    function wakaCapture() {
+                      var video = document.getElementById('waka-video');
+                      var canvas = document.getElementById('waka-canvas');
+                      canvas.width = video.videoWidth || 320;
+                      canvas.height = video.videoHeight || 240;
+                      canvas.getContext('2d').drawImage(video, 0, 0);
+                      var b64 = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+
+                      document.getElementById('waka-cam-status').textContent = 'Verifying face…';
+                      wakaCloseCam();
+
+                      var csrfToken = document.cookie.match(/csrftoken=([^;]+)/);
+                      csrfToken = csrfToken ? csrfToken[1] : '';
+                      var form = new FormData();
+                      form.append('image', b64);
+                      form.append('csrfmiddlewaretoken', csrfToken);
+
+                      fetch('/ghost-detector/face-clock-in/', {method:'POST', body:form, headers:{'X-Requested-With':'XMLHttpRequest'}})
+                        .then(function(r){ return r.text(); })
+                        .then(function(html){
+                          document.getElementById('attendance-activity-container').innerHTML = html;
+                        })
+                        .catch(function(){
+                          htmx.ajax('GET', '{% url "clock-in" %}', {target:'#attendance-activity-container', swap:'innerHTML'});
+                        });
+                    }
+                    </script>
+                {% endif %}
+            {% endif %}
+        {% endif %}
+    {% endwith %}
+{% endif %}
